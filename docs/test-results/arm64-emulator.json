@@ -1,0 +1,24 @@
+{
+  "status": "passed",
+  "target": "127.0.0.1:5555",
+  "arch": "arm64",
+  "device_info": [
+    "Linux localhost 5.10.210 #1 SMP Wed Sep 2 17:55:59 CST 2026 aarch64 Toybox",
+    "emulator ",
+    "26"
+  ],
+  "signer": "binary-sign-tool.jar",
+  "upstream": {
+    "repository": "https://github.com/neovim/neovim.git",
+    "version": "0.12.7",
+    "tag": "v0.12.7",
+    "commit": "96097f57c767ade032da024a1be55686e8c4badd",
+    "checked_at": "2026-12-02"
+  },
+  "patch_sha256": "540a3831ec1efcb97be064f39c122c0249a873cf762e50c14840cd78ac0fa900",
+  "libuv_patch_sha256": "98d3cdfee83565ef0a0c0678a004fa3176019bddb1d31b5c71c3890eec450a9a",
+  "binary_sha256": "c2d2be2c46d35ab31f514f38295b0d590e0a98011b13d2a3d1aa7a5ae482066c",
+  "archive_sha256": "2a0c5778a8210a18455b47a7764d864c26210ef7e9d58243df18a07c6e8760b2",
+  "log_sha256": "04c98db6bd13639daff92311efbe5f021324b63291d17b29aa2c0756ca72510f",
+  "tested_at": "2026-12-02T15:01:03.134645+00:00"
+}

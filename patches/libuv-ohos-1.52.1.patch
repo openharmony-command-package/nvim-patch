@@ -1,0 +1,97 @@
+diff --git a/src/unix/core.c b/src/unix/core.c
+index 73027cb..c2f41f0 100644
+--- a/src/unix/core.c
++++ b/src/unix/core.c
+@@ -1283,6 +1283,21 @@ int uv_os_homedir(char* buffer, size_t* size) {
+   }
+ 
+   len = strlen(pwd.homedir);
++#if defined(__OHOS__)
++  if (len == 0) {
++    const char* fallback = "/data/local/tmp";
++    len = strlen(fallback);
++    if (len >= *size) {
++      *size = len + 1;
++      uv_os_free_passwd(&pwd);
++      return UV_ENOBUFS;
++    }
++    memcpy(buffer, fallback, len + 1);
++    *size = len;
++    uv_os_free_passwd(&pwd);
++    return 0;
++  }
++#endif
+ 
+   if (len >= *size) {
+     *size = len + 1;
+@@ -1322,7 +1337,7 @@ int uv_os_tmpdir(char* buffer, size_t* size) {
+ #undef CHECK_ENV_VAR
+ 
+   /* No temp environment variables defined */
+-  #if defined(__ANDROID__)
++  #if defined(__ANDROID__) || defined(__OHOS__)
+     buf = "/data/local/tmp";
+   #else
+     buf = "/tmp";
+@@ -1389,26 +1404,32 @@ static int uv__getpwuid_r(uv_passwd_t *pwd, uid_t uid) {
+     return UV_ENOENT;
+ 
+   /* Allocate memory for the username, shell, and home directory */
+-  name_size = strlen(pw.pw_name) + 1;
+-  homedir_size = strlen(pw.pw_dir) + 1;
+-  shell_size = strlen(pw.pw_shell) + 1;
+-  pwd->username = uv__malloc(name_size + homedir_size + shell_size);
++  {
++    const char* pw_name = pw.pw_name != NULL ? pw.pw_name : "";
++    const char* pw_dir = pw.pw_dir != NULL ? pw.pw_dir : "";
++    const char* pw_shell = pw.pw_shell != NULL ? pw.pw_shell : "";
+ 
+-  if (pwd->username == NULL) {
+-    uv__free(buf);
+-    return UV_ENOMEM;
+-  }
++    name_size = strlen(pw_name) + 1;
++    homedir_size = strlen(pw_dir) + 1;
++    shell_size = strlen(pw_shell) + 1;
++    pwd->username = uv__malloc(name_size + homedir_size + shell_size);
+ 
+-  /* Copy the username */
+-  memcpy(pwd->username, pw.pw_name, name_size);
++    if (pwd->username == NULL) {
++      uv__free(buf);
++      return UV_ENOMEM;
++    }
++
++    /* Copy the username */
++    memcpy(pwd->username, pw_name, name_size);
+ 
+-  /* Copy the home directory */
+-  pwd->homedir = pwd->username + name_size;
+-  memcpy(pwd->homedir, pw.pw_dir, homedir_size);
++    /* Copy the home directory */
++    pwd->homedir = pwd->username + name_size;
++    memcpy(pwd->homedir, pw_dir, homedir_size);
+ 
+-  /* Copy the shell */
+-  pwd->shell = pwd->homedir + homedir_size;
+-  memcpy(pwd->shell, pw.pw_shell, shell_size);
++    /* Copy the shell */
++    pwd->shell = pwd->homedir + homedir_size;
++    memcpy(pwd->shell, pw_shell, shell_size);
++  }
+ 
+   /* Copy the uid and gid */
+   pwd->uid = pw.pw_uid;
+diff --git a/src/unix/linux.c b/src/unix/linux.c
+index 1109648..2052acd 100644
+--- a/src/unix/linux.c
++++ b/src/unix/linux.c
+@@ -453,7 +453,7 @@ int uv__io_uring_register(int fd, unsigned opcode, void* arg, unsigned nargs) {
+ 
+ 
+ static int uv__use_io_uring(uint32_t flags) {
+-#if defined(__ANDROID_API__)
++#if defined(__ANDROID_API__) || defined(__OHOS__)
+   return 0;  /* Possibly available but blocked by seccomp. */
+ #elif defined(__arm__) && __SIZEOF_POINTER__ == 4
+   /* See https://github.com/libuv/libuv/issues/4158. */

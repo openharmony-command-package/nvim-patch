@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "repository": "https://github.com/neovim/neovim.git",
+    "version": "0.12.7",
+    "tag": "v0.12.7",
+    "commit": "96097f57c767ade032da024a1be55686e8c4badd",
+    "checked_at": "2026-12-02"
+  },
+  "dependencies": {
+    "libuv": {
+      "version": "1.52.1",
+      "file": "libuv-1.52.1.tar.gz",
+      "url": "https://github.com/libuv/libuv/archive/v1.52.1.tar.gz",
+      "sha256": "478baf2599bfbc882c355288c9cb6f92e0e7dda435fa04031fa5b607cf3f414c"
+    },
+    "luajit": {
+      "version": "fbb36bb",
+      "file": "luajit-fbb36bb.tar.gz",
+      "url": "https://github.com/luajit/luajit/archive/fbb36bb6bfa88716a47c58bcf9ce9f2ef752abac.tar.gz",
+      "sha256": "e60cd2f3057aa39d33d1c895a20087ab54494d9a1ca45aa488ff0378af42df48"
+    },
+    "lua": {
+      "version": "5.1.5",
+      "file": "lua-5.1.5.tar.gz",
+      "url": "https://www.lua.org/ftp/lua-5.1.5.tar.gz",
+      "sha256": "2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333"
+    },
+    "unibilium": {
+      "version": "2.1.2",
+      "file": "unibilium-2.1.2.tar.gz",
+      "url": "https://github.com/neovim/unibilium/archive/v2.1.2.tar.gz",
+      "sha256": "370ecb07fbbc20d91d1b350c55f1c806b06bf86797e164081ccc977fc9b3af7a"
+    },
+    "luv": {
+      "version": "1.52.1-0",
+      "file": "luv-1.52.1-0.tar.gz",
+      "url": "https://github.com/luvit/luv/archive/1.52.1-0.tar.gz",
+      "sha256": "e8b8774b31d24be4fcf2b021b90599ecccc8e476c61efcc59c3c10cab813a885"
+    },
+    "lpeg": {
+      "version": "1.1.0",
+      "file": "lpeg-1.1.0.tar.gz",
+      "url": "https://github.com/neovim/deps/raw/d495ee6f79e7962a53ad79670cb92488abe0b9b4/opt/lpeg-1.1.0.tar.gz",
+      "sha256": "4b155d67d2246c1ffa7ad7bc466c1ea899bbc40fef0257cc9c03cecbaed4352a"
+    },
+    "lua_compat53": {
+      "version": "0.13",
+      "file": "lua-compat-5.3-0.13.tar.gz",
+      "url": "https://github.com/lunarmodules/lua-compat-5.3/archive/v0.13.tar.gz",
+      "sha256": "f5dc30e7b1fda856ee4d392be457642c1f0c259264a9b9bfbcb680302ce88fc2"
+    },
+    "utf8proc": {
+      "version": "2.11.3",
+      "file": "utf8proc-2.11.3.tar.gz",
+      "url": "https://github.com/juliastrings/utf8proc/archive/v2.11.3.tar.gz",
+      "sha256": "abfed50b6d4da51345713661370290f4f4747263ee73dc90356299dfc7990c78"
+    },
+    "treesitter": {
+      "version": "0.26.13",
+      "file": "tree-sitter-0.26.13.tar.gz",
+      "url": "https://github.com/tree-sitter/tree-sitter/archive/v0.26.13.tar.gz",
+      "sha256": "ece24c3c5e2a76384075e830c7139b59fce8fb01e4ef8436fab08bbe10444c89"
+    },
+    "treesitter_c": {
+      "version": "0.24.1",
+      "file": "tree-sitter-c-0.24.1.tar.gz",
+      "url": "https://github.com/tree-sitter/tree-sitter-c/archive/v0.24.1.tar.gz",
+      "sha256": "25dd4bb3dec770769a407e0fc803f424ce02c494a56ce95fedc525316dcf9b48"
+    },
+    "treesitter_lua": {
+      "version": "0.5.0",
+      "file": "tree-sitter-lua-0.5.0.tar.gz",
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-lua/archive/v0.5.0.tar.gz",
+      "sha256": "cf01b93f4b61b96a6d27942cf28eeda4cbce7d503c3bef773a8930b3d778a2d9"
+    },
+    "treesitter_vim": {
+      "version": "0.8.1",
+      "file": "tree-sitter-vim-0.8.1.tar.gz",
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-vim/archive/v0.8.1.tar.gz",
+      "sha256": "93cafb9a0269420362454ace725a118ff1c3e08dcdfdc228aa86334b54d53c2a"
+    },
+    "treesitter_vimdoc": {
+      "version": "4.1.0",
+      "file": "tree-sitter-vimdoc-4.1.0.tar.gz",
+      "url": "https://github.com/neovim/tree-sitter-vimdoc/archive/v4.1.0.tar.gz",
+      "sha256": "020e8f117f648c8697fca967995c342e92dbd81dab137a115cc7555207fbc84f"
+    },
+    "treesitter_query": {
+      "version": "0.8.0",
+      "file": "tree-sitter-query-0.8.0.tar.gz",
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-query/archive/v0.8.0.tar.gz",
+      "sha256": "c2b23b9a54cffcc999ded4a5d3949daf338bebb7945dece229f832332e6e6a7d"
+    },
+    "treesitter_markdown": {
+      "version": "0.5.3",
+      "file": "tree-sitter-markdown-0.5.3.tar.gz",
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-markdown/archive/v0.5.3.tar.gz",
+      "sha256": "df845b1ab7c7c163ec57d7fa17170c92b04be199bddab02523636efec5224ab6"
+    },
+    "ncurses": {
+      "version": "6.5",
+      "file": "ncurses-6.5.tar.gz",
+      "url": "https://ftp.gnu.org/gnu/ncurses/ncurses-6.5.tar.gz",
+      "sha256": "136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6"
+    }
+  },
+  "sdk": {
+    "version": "26.0.0.105",
+    "api": "26",
+    "metadata_sha256": "3dbc4a06ffd3b1be6b45c3c346a7900ca42f8a81a5b0454dc7f5cc1e5a9509a8"
+  },
+  "targets": [
+    {
+      "name": "arm64",
+      "triple": "aarch64-linux-ohos",
+      "abi": "arm64-v8a",
+      "lua_engine": "luajit"
+    },
+    {
+      "name": "armv7a",
+      "triple": "arm-linux-ohos",
+      "abi": "armeabi-v7a",
+      "lua_engine": "lua51"
+    },
+    {
+      "name": "x86_64",
+      "triple": "x86_64-linux-ohos",
+      "abi": "x86_64",
+      "lua_engine": "luajit"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+diff --git a/src/nvim/option.c b/src/nvim/option.c
+index 30fab57..51f4c9f 100644
+--- a/src/nvim/option.c
++++ b/src/nvim/option.c
+@@ -200,6 +200,11 @@ static void set_init_default_shell(void)
+     }
+     xfree(shell);
+   }
++#ifdef __OHOS__
++  else {
++    set_string_default(kOptShell, "/system/bin/sh", false);
++  }
++#endif
+ }
+ 
+ /// Set the default for 'backupskip' to include environment variables for
+@@ -224,6 +229,9 @@ static void set_init_default_backupskip(void)
+ # ifdef __APPLE__
+       p = "/private/tmp";
+       plen = STRLEN_LITERAL("/private/tmp");
++# elif defined(__OHOS__)
++      p = "/data/local/tmp";
++      plen = STRLEN_LITERAL("/data/local/tmp");
+ # else
+       p = "/tmp";
+       plen = STRLEN_LITERAL("/tmp");
+diff --git a/src/nvim/os/unix_defs.h b/src/nvim/os/unix_defs.h
+index d2bec7b..4649b6c 100644
+--- a/src/nvim/os/unix_defs.h
++++ b/src/nvim/os/unix_defs.h
+@@ -14,7 +14,11 @@
+ #endif
+ // IWYU pragma: end_exports
+ 
+-#define TEMP_DIR_NAMES { "$TMPDIR", "/tmp", ".", "~" }
++#ifdef __OHOS__
++# define TEMP_DIR_NAMES { "$TMPDIR", "/data/local/tmp", "/tmp", ".", "~" }
++#else
++# define TEMP_DIR_NAMES { "$TMPDIR", "/tmp", ".", "~" }
++#endif
+ #define TEMP_FILE_PATH_MAXLEN 256
+ 
+ #define HAVE_ACL (HAVE_POSIX_ACL || HAVE_SOLARIS_ACL)
