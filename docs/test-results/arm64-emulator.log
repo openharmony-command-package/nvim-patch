@@ -7,7 +7,7 @@ NVIM v0.12.7
 Build type: Release
 LuaJIT 2.1.1774638290
 Run "nvim -V1 -v" for more info
-=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (.so dlopen) ===
+=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (static builtin, no .so) ===
 LUA_CHECKS_OK jit_status=false shell=/system/bin/sh home=/data/local/tmp/ocp-nvim-test/state/home=== 3. edit, utf8, write file ===
 "data/local/tmp/ocp-nvim-test/sample.txt" "data/local/tmp/ocp-nvim-test/sample.txt" 2L, 17B writtenalpha
 鸿蒙NVIM

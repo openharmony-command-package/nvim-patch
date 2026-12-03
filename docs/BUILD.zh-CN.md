@@ -36,9 +36,9 @@ python3 scripts/manage.py stage-ocp --arch all
   - CMake 依赖统一开启 `-DCMAKE_POSITION_INDEPENDENT_CODE=ON`，`lpeg` 额外指定 `-fPIC`，防止 `liblpeg.a` 重定位失败。
   - CMake 工具链将 `${sdk}/sysroot/usr` 加入 `CMAKE_FIND_ROOT_PATH` 并显式传入 `-DICONV_INCLUDE_DIR=${sdk}/sysroot/usr/include`，使 `FindIconv.cmake` 命中 OHOS musl `<iconv.h>`。
 - **按架构选择 Lua 引擎**：
-  - `arm64` 与 `x86_64`：传入 `TARGET_CC=cc-<arch>` 与 `XCFLAGS=-DLUAJIT_DISABLE_JIT` 编译静态 LuaJIT，并在 Neovim 中设置 `-DPREFER_LUA=OFF`。
+  - `arm64` 与 `x86_64`：打入 [patches/luajit-ohos-fbb36bb.patch](../patches/luajit-ohos-fbb36bb.patch)，使用 `TARGET_CC=cc-<arch>` 编译静态 LuaJIT 并在 Neovim 中设置 `-DPREFER_LUA=OFF`（不禁用 JIT，运行时基于 `PRCTL_SET_JITFORT` `0x6a6974` 自动探测并按需回退解释器）。
   - `armv7a`：编译静态 Lua `5.1.5`（`liblua.a`），并在 Neovim 中设置 `-DPREFER_LUA=ON`。
-- **内置 tree-sitter `.so` 解析器**：以 `-fPIC -shared` 编译 `c.so`、`lua.so`、`vim.so`、`vimdoc.so`、`query.so`、`markdown.so`、`markdown_inline.so` 并执行 `llvm-strip --strip-unneeded`。在 OpenHarmony 上，主程序与这 7 个 `.so` 解析器均需具备有效 `.codesign` 自签名才能正常 `dlopen()` 加载。
+- **静态编译内置 tree-sitter 解析器（零 `.so` 文件）**：以 `-fPIC -c` 编译 `c`、`lua`、`vim`、`vimdoc`、`query`、`markdown`、`markdown_inline` 全部源文件，使用 NDK `ld.lld -r` 按语法合并目标文件后通过 `llvm-objcopy --keep-global-symbol=tree_sitter_<lang>` 本地化内部符号，归档为 `libtreesitter-parsers.a` 并经 `-DTREESITTER_PARSERS_LIBRARY=...`（`NVIM_STATIC_TS_PARSERS`）静态链接进 `libexec/nvim.bin`。发布产物中不包含任何 `.so` 文件。
 
 ## 校验与测试命令
 

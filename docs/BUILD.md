@@ -36,9 +36,9 @@ python3 scripts/manage.py stage-ocp --arch all
   - All CMake dependencies build with `-DCMAKE_POSITION_INDEPENDENT_CODE=ON` and `lpeg` adds `-fPIC` so `liblpeg.a` links cleanly into both `nvim.bin` and shared module targets.
   - The CMake toolchain adds `${sdk}/sysroot/usr` to `CMAKE_FIND_ROOT_PATH` alongside `-DICONV_INCLUDE_DIR=${sdk}/sysroot/usr/include` so `FindIconv.cmake` picks up OHOS musl `<iconv.h>`.
 - **Lua engine selection per target ABI**:
-  - `arm64` and `x86_64`: Cross-compiles LuaJIT with `TARGET_CC=cc-<arch>`, `-DLUAJIT_DISABLE_JIT`, and `-DPREFER_LUA=OFF`.
+  - `arm64` and `x86_64`: Applies [patches/luajit-ohos-fbb36bb.patch](../patches/luajit-ohos-fbb36bb.patch) and cross-compiles static LuaJIT with `TARGET_CC=cc-<arch>` and `-DPREFER_LUA=OFF` (no `-DLUAJIT_DISABLE_JIT`; uses `PRCTL_SET_JITFORT` `0x6a6974` with automatic startup W^X probe fallback).
   - `armv7a`: Cross-compiles static Lua `5.1.5` (`liblua.a`) and sets `-DPREFER_LUA=ON`.
-- **Bundled tree-sitter `.so` parsers**: Builds `c.so`, `lua.so`, `vim.so`, `vimdoc.so`, `query.so`, `markdown.so`, and `markdown_inline.so` with `-fPIC -shared` and strips them with `llvm-strip --strip-unneeded`. Note that on HarmonyOS / OCP Cellar installs, both `libexec/nvim.bin` and every `lib/nvim/parser/*.so` shared object must carry valid `.codesign` signatures to pass `dlopen()`.
+- **Static bundled tree-sitter parsers (zero `.so` files)**: Compiles `c`, `lua`, `vim`, `vimdoc`, `query`, `markdown`, and `markdown_inline` sources with `-fPIC -c`, performs a per-parser relocatable merge via NDK `ld.lld -r`, localizes internal globals with `llvm-objcopy --keep-global-symbol=tree_sitter_<lang>`, archives all 7 objects into `libtreesitter-parsers.a`, and links them statically into `libexec/nvim.bin` via `-DTREESITTER_PARSERS_LIBRARY=...` (`NVIM_STATIC_TS_PARSERS`). No `.so` parser files are emitted or packaged.
 
 ## Verification commands
 

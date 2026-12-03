@@ -9,21 +9,26 @@ Reusable patches, build scripts, self-contained wrappers, and validation evidenc
 - **Neovim OpenHarmony patch (`patches/neovim-ohos-0.12.7.patch`)**:
   - `src/nvim/option.c`: Defaults `'shell'` to `/system/bin/sh` when `__OHOS__` is defined and `$SHELL` is unset, and includes `/data/local/tmp` in default `'backupskip'`.
   - `src/nvim/os/unix_defs.h`: Adds `/data/local/tmp` right after `$TMPDIR` in `TEMP_DIR_NAMES`.
+  - `src/nvim/CMakeLists.txt`, `src/nvim/lua/treesitter.c`, `runtime/lua/vim/treesitter/{language,health}.lua`: Optionally links `libtreesitter-parsers.a` statically (`NVIM_STATIC_TS_PARSERS`), pre-registering all 7 builtin grammars and reporting `<builtin>` in `vim._ts_builtin_languages()` and `:checkhealth vim.treesitter`.
+- **LuaJIT OpenHarmony JITFORT patch (`patches/luajit-ohos-fbb36bb.patch`)**:
+  - `src/lj_mcode.c`: Brackets executable `mmap`/`mprotect` transitions with `PRCTL_SET_JITFORT` (`0x6a6974`) under `__OHOS__`.
+  - `src/lj_err.c`: Sets `ERR_FRAME_JIT_OFS_REGISTER = ERR_FRAME_JIT_OFS_FDE` under `__OHOS__` so LLVM `libunwind` registers JIT FDE tables cleanly without CIE warnings and unwinds `pcall(error, ...)` inside traces.
+  - `src/lib_jit.c`: Runs `lj_ohos_jit_supported()` in `jit_init()` to enable JIT automatically in permitted application/terminal contexts while falling back cleanly to interpreter mode in restricted shells (`u:r:sh:s0`).
 - **libuv OpenHarmony patch (`patches/libuv-ohos-1.52.1.patch`)**:
   - `src/unix/linux.c`: Disables `io_uring` (`uv__use_io_uring() == 0`) under `__OHOS__` to prevent seccomp `SIGSYS` / `EPERM` crashes in HarmonyOS sandboxes (e.g., syscall 425).
   - `src/unix/core.c`: Guards against `NULL` `pw_name`/`pw_dir`/`pw_shell` pointers in `uv__getpwuid_r()`, falls back to `/data/local/tmp` when `uv_os_homedir()` encounters empty `pw_dir`, and sets `uv_os_tmpdir()` fallback to `/data/local/tmp` on `__OHOS__`.
-- **Safe Lua execution across all 3 ABIs**:
-  - `arm64` and `x86_64`: Built with LuaJIT (`fbb36bb`) compiled with `-DLUAJIT_DISABLE_JIT` (interpreter mode, avoiding W^X / executable JIT map failures) and `-DCOMPILE_LUA=OFF` so embedded Lua sources load portably.
+- **Lua execution across all 3 ABIs**:
+  - `arm64` and `x86_64`: Built with LuaJIT (`fbb36bb`) + `luajit-ohos-fbb36bb.patch` (`JIT=auto`: active via `PRCTL_SET_JITFORT` in permitted app/child contexts, interpreter fallback otherwise) and `-DCOMPILE_LUA=OFF`.
   - `armv7a`: Built with Lua `5.1.5` (`-DPREFER_LUA=ON`) and vendored `bit` module.
-- **Bundled tree-sitter parsers & relocatable runtime**:
-  - Bundles 7 compiled tree-sitter parser shared libraries (`c.so`, `lua.so`, `vim.so`, `vimdoc.so`, `query.so`, `markdown.so`, `markdown_inline.so`) under `lib/nvim/parser/`, alongside compiled `share/terminfo` and complete `share/nvim/runtime`.
+- **Static tree-sitter parsers & relocatable runtime (zero `.so` files)**:
+  - Statically links all 7 bundled tree-sitter grammars (`c`, `lua`, `vim`, `vimdoc`, `query`, `markdown`, `markdown_inline`) into `libexec/nvim.bin` (zero `.so` files packaged, zero `dlopen()` required for bundled parsers), alongside compiled `share/terminfo` and complete `share/nvim/runtime`.
   - Relocatable `/system/bin/sh` wrapper (`bin/nvim`, using `readlink -f`) automatically configures writable `HOME`, `TMPDIR`, `VIMRUNTIME`, `TERMINFO`, `TERM`, and `XDG_{CONFIG,DATA,STATE,CACHE}_HOME`.
 
 | Target | Toolchain triple | OCP ABI | Lua engine | OHOS dynamic linker |
 | --- | --- | --- | --- | --- |
-| `arm64` | `aarch64-linux-ohos` | `arm64-v8a` | `luajit` (`JIT=off`) | `/lib/ld-musl-aarch64.so.1` |
+| `arm64` | `aarch64-linux-ohos` | `arm64-v8a` | `luajit` (`JIT=auto`) | `/lib/ld-musl-aarch64.so.1` |
 | `armv7a` | `arm-linux-ohos` | `armeabi-v7a` | `lua51` (`Lua 5.1.5`) | `/lib/ld-musl-arm.so.1` |
-| `x86_64` | `x86_64-linux-ohos` | `x86_64` | `luajit` (`JIT=off`) | `/lib/ld-musl-x86_64.so.1` |
+| `x86_64` | `x86_64-linux-ohos` | `x86_64` | `luajit` (`JIT=auto`) | `/lib/ld-musl-x86_64.so.1` |
 
 Generated `.work/` and `dist/` outputs are excluded from Git.
 
@@ -31,7 +36,7 @@ Generated `.work/` and `dist/` outputs are excluded from Git.
 
 ### With OCP
 
-`ocp` unpacks the Bottle into the OCP Cellar and runs `ocp-sign` recursively across both `libexec/nvim.bin` and all 7 `lib/nvim/parser/*.so` shared libraries automatically:
+`ocp` unpacks the Bottle into the OCP Cellar and runs `ocp-sign` on `libexec/nvim.bin` automatically (no `.so` parser files to sign):
 
 ```sh
 eval "$(/data/service/hnp/bin/ocp shellenv)"
@@ -41,7 +46,7 @@ nvim
 
 ### Standalone archive
 
-Extract `nvim-0.12.7-openharmony-<arch>.tar.gz` and launch via `install-ohos.sh`, which self-signs both `libexec/nvim.bin` and `lib/nvim/parser/*.so` when `BINARY_SIGN_TOOL` / `binary-sign-tool` is available:
+Extract `nvim-0.12.7-openharmony-<arch>.tar.gz` and launch via `install-ohos.sh`, which self-signs `libexec/nvim.bin` when `BINARY_SIGN_TOOL` / `binary-sign-tool` is available:
 
 ```sh
 sh nvim-0.12.7-openharmony-arm64/install-ohos.sh --version

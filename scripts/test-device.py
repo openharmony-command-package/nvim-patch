@@ -76,9 +76,8 @@ def main():
         tmp_path = Path(tmp)
         staged = tmp_path / name
         shutil.copytree(product_dir, staged)
+        assert list(staged.rglob("*.so")) == [], "unexpected .so files in staged package"
         signer_used = selfsign_local(staged / "libexec/nvim.bin")
-        for so in sorted((staged / "lib/nvim/parser").glob("*.so")):
-            selfsign_local(so)
         signed_tar = tmp_path / f"{name}.tar.gz"
         subprocess.run(
             ["tar", "-czf", str(signed_tar), "-C", str(tmp_path), name],
@@ -90,9 +89,9 @@ def main():
 
         lua_check = """
 local ok, err = xpcall(function()
-  -- 1. LuaJIT JIT disabled (W^X safety on HarmonyOS MateBook)
+  -- 1. LuaJIT safe fallback in u:r:sh:s0 shell when JITFORT mprotect RX fails
   assert(jit ~= nil, "expected LuaJIT on arm64")
-  assert(jit.status() == false, "expected JIT compiler disabled")
+  assert(select(1, jit.status()) == false, "expected JIT compiler disabled in sh domain")
 
   -- 2. libuv timer, homedir, tmpdir without io_uring crash
   local uv = vim.uv
@@ -113,7 +112,11 @@ local ok, err = xpcall(function()
   assert(vim.str_utfindex("鸿蒙OHOS", "utf-16") == 6)
   assert(vim.lpeg.match(vim.lpeg.P("ohos"), "ohos") == 5)
 
-  -- 5. Tree-sitter dlopen of all 7 bundled .so parsers
+  -- 5. Static builtin Tree-sitter parsers across all 7 bundled grammars (zero .so files)
+  local builtins = vim._ts_builtin_languages()
+  assert(#builtins == 7, "expected 7 static builtin parsers, got " .. tostring(#builtins))
+  local builtin_set = {}
+  for _, name in ipairs(builtins) do builtin_set[name] = true end
   local samples = {
     c = "int main(void) { return 0; }",
     lua = "local x = 1 + 2; return x",
@@ -124,6 +127,7 @@ local ok, err = xpcall(function()
     markdown_inline = "Hello *world* `code`",
   }
   for lang, code in pairs(samples) do
+    assert(builtin_set[lang], "missing builtin parser: " .. lang)
     local parser = vim.treesitter.get_string_parser(code, lang)
     local tree = parser:parse()[1]
     assert(tree ~= nil and tree:root():type() ~= "", "parser failed: " .. lang)
@@ -150,7 +154,7 @@ unset SHELL
 echo "=== 1. version ==="
 "$P/bin/nvim" --version | head -n 6
 
-echo "=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (.so dlopen) ==="
+echo "=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (static builtin, no .so) ==="
 cat <<'EOF' > "{device_root}/check.lua"
 {lua_check}
 EOF
@@ -191,6 +195,7 @@ echo "ALL_NVIM_TESTS_PASSED"
                 upstream=manage.LOCK["upstream"],
                 patch_sha256=manage.digest(manage.PATCH),
                 libuv_patch_sha256=manage.digest(manage.LIBUV_PATCH),
+                luajit_patch_sha256=manage.digest(manage.LUAJIT_PATCH),
                 binary_sha256=manage.digest(binary),
                 archive_sha256=manage.digest(archive),
                 log_sha256=manage.digest(log_path),

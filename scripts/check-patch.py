@@ -63,12 +63,43 @@ with tempfile.TemporaryDirectory(
             == manage.LIBUV_PATCH.read_bytes()
         )
 
+        # Also validate LuaJIT patch on a fresh extraction of the pinned tarball
+        lj_tar = manage.download_dep("luajit")
+        lj_dir = manage.extract_single_root(lj_tar, tmp_path / "luajit")
+        subprocess.run(["git", "-C", lj_dir, "init", "-q"], check=True)
+        subprocess.run(["git", "-C", lj_dir, "add", "-A"], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                lj_dir,
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "user.name=check",
+                "-c",
+                "user.email=check@local",
+                "commit",
+                "-q",
+                "-m",
+                "base",
+            ],
+            check=True,
+        )
+        subprocess.run(["git", "-C", lj_dir, "apply", "--check", manage.LUAJIT_PATCH], check=True)
+        subprocess.run(["git", "-C", lj_dir, "apply", manage.LUAJIT_PATCH], check=True)
+        assert (
+            subprocess.check_output(["git", "-C", lj_dir, "diff", "--binary"])
+            == manage.LUAJIT_PATCH.read_bytes()
+        )
+
         report = dict(
             status="passed",
             upstream=manage.LOCK["upstream"],
             patch_sha256=manage.digest(manage.PATCH),
             libuv_patch_sha256=manage.digest(manage.LIBUV_PATCH),
-            scope="clean detached neovim checkout and fresh libuv tarball, git apply --check, exact applied diff",
+            luajit_patch_sha256=manage.digest(manage.LUAJIT_PATCH),
+            scope="clean detached neovim checkout, fresh libuv tarball, and fresh luajit tarball; git apply --check and exact applied diff",
         )
         (manage.ROOT / "docs/test-results/patch-application.json").write_text(
             json.dumps(report, indent=2) + "\n"

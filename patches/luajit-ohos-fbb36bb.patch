@@ -1,0 +1,107 @@
+diff --git a/src/lib_jit.c b/src/lib_jit.c
+index a7c553a..761f607 100644
+--- a/src/lib_jit.c
++++ b/src/lib_jit.c
+@@ -36,6 +36,29 @@
+ 
+ #include "luajit.h"
+ 
++#if LJ_HASJIT && defined(__OHOS__)
++#include <sys/mman.h>
++#include <sys/prctl.h>
++#include <unistd.h>
++#ifndef PRCTL_SET_JITFORT
++#define PRCTL_SET_JITFORT	0x6a6974
++#endif
++
++static int lj_ohos_jit_supported(void)
++{
++  long ps = sysconf(_SC_PAGESIZE);
++  size_t sz = ps > 0 ? (size_t)ps : 4096u;
++  void *p = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++  if (p == MAP_FAILED) return 0;
++  prctl(PRCTL_SET_JITFORT, 0, 0);
++  int rc_rx = mprotect(p, sz, PROT_READ | PROT_EXEC);
++  prctl(PRCTL_SET_JITFORT, 0, 1);
++  int rc_rw = (rc_rx == 0) ? mprotect(p, sz, PROT_READ | PROT_WRITE) : -1;
++  munmap(p, sz);
++  return (rc_rx == 0 && rc_rw == 0);
++}
++#endif
++
+ /* -- jit.* functions ----------------------------------------------------- */
+ 
+ #define LJLIB_MODULE_jit
+@@ -721,7 +744,11 @@ static uint32_t jit_cpudetect(void)
+ static void jit_init(lua_State *L)
+ {
+   jit_State *J = L2J(L);
++#ifdef __OHOS__
++  J->flags = jit_cpudetect() | (lj_ohos_jit_supported() ? JIT_F_ON : 0) | JIT_F_OPT_DEFAULT;
++#else
+   J->flags = jit_cpudetect() | JIT_F_ON | JIT_F_OPT_DEFAULT;
++#endif
+   memcpy(J->param, jit_param_default, sizeof(J->param));
+ #if LJ_TARGET_UNALIGNED
+   G(L)->tmptv.u64 = U64x(0000504d,4d500000);
+diff --git a/src/lj_err.c b/src/lj_err.c
+index d2cffb0..09ce357 100644
+--- a/src/lj_err.c
++++ b/src/lj_err.c
+@@ -592,7 +592,7 @@ static const uint8_t err_frame_jit_template[] = {
+ #define ERR_FRAME_JIT_OFS_HANDLER	0x12
+ #define ERR_FRAME_JIT_OFS_FDE		(LJ_64 ? 0x20 : 0x18)
+ #define ERR_FRAME_JIT_OFS_CODE_SIZE	(LJ_64 ? 0x2c : 0x24)
+-#if LJ_TARGET_OSX
++#if LJ_TARGET_OSX || defined(__OHOS__)
+ #define ERR_FRAME_JIT_OFS_REGISTER	ERR_FRAME_JIT_OFS_FDE
+ #else
+ #define ERR_FRAME_JIT_OFS_REGISTER	0
+diff --git a/src/lj_mcode.c b/src/lj_mcode.c
+index edcc4bd..b1f13a8 100644
+--- a/src/lj_mcode.c
++++ b/src/lj_mcode.c
+@@ -108,6 +108,12 @@ static void mcode_setprot(jit_State *J, void *p, size_t sz, DWORD prot)
+ #elif LJ_TARGET_POSIX
+ 
+ #include <sys/mman.h>
++#ifdef __OHOS__
++#include <sys/prctl.h>
++#ifndef PRCTL_SET_JITFORT
++#define PRCTL_SET_JITFORT	0x6a6974
++#endif
++#endif
+ 
+ #ifndef MAP_ANONYMOUS
+ #define MAP_ANONYMOUS	MAP_ANON
+@@ -134,7 +140,13 @@ static void mcode_setprot(jit_State *J, void *p, size_t sz, DWORD prot)
+ 
+ static void *mcode_alloc_at(uintptr_t hint, size_t sz, int prot)
+ {
++#ifdef __OHOS__
++  if (prot & PROT_EXEC) prctl(PRCTL_SET_JITFORT, 0, 0);
++#endif
+   void *p = mmap((void *)hint, sz, prot|MCPROT_CREATE, MAP_PRIVATE|MAP_ANONYMOUS|MCMAP_CREATE, -1, 0);
++#ifdef __OHOS__
++  if (prot & PROT_EXEC) prctl(PRCTL_SET_JITFORT, 0, 1);
++#endif
+   if (p == MAP_FAILED) return NULL;
+ #if MCMAP_CREATE
+   pthread_jit_write_protect_np(0);
+@@ -154,9 +166,16 @@ static void mcode_setprot(jit_State *J, void *p, size_t sz, int prot)
+   UNUSED(J); UNUSED(p); UNUSED(sz);
+   pthread_jit_write_protect_np((prot & PROT_EXEC));
+   return 0;
++#else
++#ifdef __OHOS__
++  if (prot & PROT_EXEC) prctl(PRCTL_SET_JITFORT, 0, 0);
++  int rc = mprotect(p, sz, prot);
++  if (prot & PROT_EXEC) prctl(PRCTL_SET_JITFORT, 0, 1);
++  if (rc) mcode_protfail(J);
+ #else
+   if (mprotect(p, sz, prot)) mcode_protfail(J);
+ #endif
++#endif
+ #else
+   UNUSED(J); UNUSED(p); UNUSED(sz); UNUSED(prot);
+ #endif
