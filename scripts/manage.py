@@ -20,7 +20,6 @@ LIBUV_VERSION = LOCK["dependencies"]["libuv"]["version"]
 LIBUV_PATCH = ROOT / f"patches/libuv-ohos-{LIBUV_VERSION}.patch"
 LUAJIT_VERSION = LOCK["dependencies"]["luajit"]["version"]
 LUAJIT_PATCH = ROOT / f"patches/luajit-ohos-{LUAJIT_VERSION}.patch"
-STATIC_PARSERS = ("c", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc")
 TARGETS = {x["name"]: x["triple"] for x in LOCK["targets"]}
 ABIS = {x["name"]: x["abi"] for x in LOCK["targets"]}
 LUA_ENGINES = {x["name"]: x["lua_engine"] for x in LOCK["targets"]}
@@ -330,7 +329,7 @@ def build_deps(arch, sdk, jobs, log_file):
         return dep_prefix, tc
 
     shutil.rmtree(dep_prefix, ignore_errors=True)
-    (dep_prefix / "lib").mkdir(parents=True, exist_ok=True)
+    (dep_prefix / "lib/nvim/parser").mkdir(parents=True, exist_ok=True)
     (dep_prefix / "include").mkdir(parents=True, exist_ok=True)
     tc = write_toolchain_file(arch, sdk, dep_prefix)
 
@@ -484,11 +483,8 @@ def build_deps(arch, sdk, jobs, log_file):
         log_file,
     )
 
-    # 8. Bundled tree-sitter parsers (statically archived, localized except entry point)
-    parser_bld = ROOT / ".work/build" / arch / "ts-parsers-bld"
-    shutil.rmtree(parser_bld, ignore_errors=True)
-    parser_bld.mkdir(parents=True, exist_ok=True)
-    parser_jobs = []
+    # 8. Bundled tree-sitter parser shared libraries (7 parsers)
+    parser_out = dep_prefix / "lib/nvim/parser"
     for dep_key, lang in (
         ("treesitter_c", "c"),
         ("treesitter_lua", "lua"),
@@ -497,53 +493,30 @@ def build_deps(arch, sdk, jobs, log_file):
         ("treesitter_query", "query"),
     ):
         psrc = extract_single_root(download_dep(dep_key), ROOT / ".work/build" / arch / f"ts-{lang}")
-        parser_jobs.append((psrc / "src", lang))
+        c_files = sorted(str(p) for p in (psrc / "src").glob("*.c"))
+        out_so = parser_out / f"{lang}.so"
+        subprocess.run(
+            [cc, "-O2", "-fPIC", "-shared", "-w", f"-I{psrc / 'src'}", *c_files, "-o", str(out_so)],
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
+        subprocess.run([str(sdk / "llvm/bin/llvm-strip"), "--strip-unneeded", str(out_so)], stdout=log_file, stderr=subprocess.STDOUT, check=True)
 
     md_src = extract_single_root(download_dep("treesitter_markdown"), ROOT / ".work/build" / arch / "ts-markdown")
     for sub, lang in (("tree-sitter-markdown", "markdown"), ("tree-sitter-markdown-inline", "markdown_inline")):
-        parser_jobs.append((md_src / sub / "src", lang))
-
-    ld_lld = str(sdk / "llvm/bin/ld.lld")
-    llvm_objcopy = str(sdk / "llvm/bin/llvm-objcopy")
-    merged_objs = []
-    for sdir, lang in parser_jobs:
-        obj_dir = parser_bld / lang
-        obj_dir.mkdir(parents=True, exist_ok=True)
-        c_files = sorted(sdir.glob("*.c"))
-        obj_files = []
-        for c_file in c_files:
-            obj_file = obj_dir / f"{c_file.stem}.o"
-            subprocess.run(
-                [cc, "-O2", "-fPIC", "-w", f"-I{sdir}", "-c", str(c_file), "-o", str(obj_file)],
-                env=env,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,
-                check=True,
-            )
-            obj_files.append(str(obj_file))
-        merged_obj = parser_bld / f"ts_{lang}.o"
+        sdir = md_src / sub / "src"
+        c_files = sorted(str(p) for p in sdir.glob("*.c"))
+        out_so = parser_out / f"{lang}.so"
         subprocess.run(
-            [ld_lld, "-r", *obj_files, "-o", str(merged_obj)],
+            [cc, "-O2", "-fPIC", "-shared", "-w", f"-I{sdir}", *c_files, "-o", str(out_so)],
+            env=env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             check=True,
         )
-        subprocess.run(
-            [llvm_objcopy, f"--keep-global-symbol=tree_sitter_{lang}", str(merged_obj)],
-            stdout=log_file,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
-        merged_objs.append(str(merged_obj))
-
-    parsers_lib = dep_prefix / "lib/libtreesitter-parsers.a"
-    parsers_lib.unlink(missing_ok=True)
-    subprocess.run(
-        [str(host_llvm / "bin/llvm-ar"), "rcs", str(parsers_lib), *merged_objs],
-        stdout=log_file,
-        stderr=subprocess.STDOUT,
-        check=True,
-    )
+        subprocess.run([str(sdk / "llvm/bin/llvm-strip"), "--strip-unneeded", str(out_so)], stdout=log_file, stderr=subprocess.STDOUT, check=True)
 
     marker.write_text("ok\n")
     return dep_prefix, tc
@@ -639,7 +612,6 @@ def build(arch, jobs):
             f"-DUTF8PROC_LIBRARY={dep_prefix / 'lib/libutf8proc.a'}",
             f"-DTREESITTER_INCLUDE_DIR={dep_prefix / 'include'}",
             f"-DTREESITTER_LIBRARY={dep_prefix / 'lib/libtree-sitter.a'}",
-            f"-DTREESITTER_PARSERS_LIBRARY={dep_prefix / 'lib/libtreesitter-parsers.a'}",
         ]
         if LUA_ENGINES[arch] == "luajit":
             cfg_cmd += [
@@ -673,6 +645,7 @@ def build(arch, jobs):
         stripped_bin.chmod(0o755)
 
         copy_tree_no_symlinks(stage_dir / "opt/ocp/nvim/share/nvim", out_dir / "share/nvim")
+        copy_tree_no_symlinks(dep_prefix / "lib/nvim/parser", out_dir / "lib/nvim/parser")
 
     source_check()
     if digest(PATCH) != patch_hash or digest(LIBUV_PATCH) != libuv_patch_hash or digest(LUAJIT_PATCH) != luajit_patch_hash:
@@ -681,6 +654,9 @@ def build(arch, jobs):
     clang_ver = subprocess.check_output(
         [str(ROOT / f"scripts/cc-{arch}"), "--version"], text=True
     ).strip()
+    parsers = {
+        p.name: digest(p) for p in sorted((out_dir / "lib/nvim/parser").glob("*.so"))
+    }
     record = dict(
         arch=arch,
         triple=triple,
@@ -692,8 +668,7 @@ def build(arch, jobs):
         libuv_patch_sha256=digest(LIBUV_PATCH),
         luajit_patch_sha256=digest(LUAJIT_PATCH),
         binary_sha256=digest(stripped_bin),
-        static_parsers=list(STATIC_PARSERS),
-        shared_parser_files=[],
+        parser_sha256=parsers,
         command=cfg_cmd,
         sdk=LOCK["sdk"],
         compiler=clang_ver,
@@ -739,6 +714,7 @@ def package(arch):
     wrapper.chmod(0o755)
 
     copy_tree_no_symlinks(out_dir / "share/nvim", prefix / "share/nvim")
+    copy_tree_no_symlinks(out_dir / "lib/nvim", prefix / "lib/nvim")
     copy_tree_no_symlinks(ROOT / ".work/host-tools/terminfo", prefix / "share/terminfo")
 
     shutil.copy2(SOURCE / "LICENSE.txt", prefix / "LICENSE-NEOVIM")
@@ -748,9 +724,6 @@ def package(arch):
     (prefix / "BUILD-INFO.json").write_text(json.dumps(record, indent=2) + "\n")
 
     assert_no_symlinks(prefix)
-    so_files = sorted(str(p) for p in prefix.rglob("*.so"))
-    if so_files:
-        raise SystemExit(f"forbidden .so files in staged package: {so_files}")
     stage_ocp(arch, prefix)
 
     dist = ROOT / "dist"

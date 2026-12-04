@@ -38,7 +38,7 @@ python3 scripts/manage.py stage-ocp --arch all
 - **Lua engine selection per target ABI**:
   - `arm64` and `x86_64`: Applies [patches/luajit-ohos-fbb36bb.patch](../patches/luajit-ohos-fbb36bb.patch) and cross-compiles static LuaJIT with `TARGET_CC=cc-<arch>` and `-DPREFER_LUA=OFF` (no `-DLUAJIT_DISABLE_JIT`; uses `PRCTL_SET_JITFORT` `0x6a6974` with automatic startup W^X probe fallback).
   - `armv7a`: Cross-compiles static Lua `5.1.5` (`liblua.a`) and sets `-DPREFER_LUA=ON`.
-- **Static bundled tree-sitter parsers (zero `.so` files)**: Compiles `c`, `lua`, `vim`, `vimdoc`, `query`, `markdown`, and `markdown_inline` sources with `-fPIC -c`, performs a per-parser relocatable merge via NDK `ld.lld -r`, localizes internal globals with `llvm-objcopy --keep-global-symbol=tree_sitter_<lang>`, archives all 7 objects into `libtreesitter-parsers.a`, and links them statically into `libexec/nvim.bin` via `-DTREESITTER_PARSERS_LIBRARY=...` (`NVIM_STATIC_TS_PARSERS`). No `.so` parser files are emitted or packaged.
+- **Upstream-aligned bundled tree-sitter `.so` parsers**: Compiles `c`, `lua`, `vim`, `vimdoc`, `query`, `markdown`, and `markdown_inline` parser sources directly via NDK Clang with `-O2 -fPIC -shared -w`, strips with `llvm-strip --strip-unneeded`, and packages them under `lib/nvim/parser/<lang>.so` matching upstream Neovim's dynamic parser layout (`uv_dlopen`).
 
 ## Verification commands
 

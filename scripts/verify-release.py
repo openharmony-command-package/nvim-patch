@@ -42,6 +42,15 @@ def main():
         "armv7a": (1, 40, "/lib/ld-musl-arm.so.1"),
         "x86_64": (2, 62, "/lib/ld-musl-x86_64.so.1"),
     }
+    expected_parsers = {
+        "c.so",
+        "lua.so",
+        "markdown.so",
+        "markdown_inline.so",
+        "query.so",
+        "vim.so",
+        "vimdoc.so",
+    }
 
     results = []
     for arch in manage.TARGETS:
@@ -56,8 +65,6 @@ def main():
         assert record["libuv_patch_sha256"] == manage.digest(manage.LIBUV_PATCH)
         assert record["luajit_patch_sha256"] == manage.digest(manage.LUAJIT_PATCH)
         assert record["binary_sha256"] == manage.digest(binary)
-        assert record["static_parsers"] == list(manage.STATIC_PARSERS)
-        assert record["shared_parser_files"] == []
         assert (
             (r / "dist" / (archive.name + ".sha256")).read_text().split()[0]
             == manage.digest(archive)
@@ -67,7 +74,6 @@ def main():
             for member in tf.getmembers():
                 assert not member.issym(), f"symlink forbidden: {member.name}"
                 assert not member.islnk(), f"hardlink forbidden: {member.name}"
-                assert not member.name.endswith(".so"), f"shared object forbidden: {member.name}"
                 if member.isfile():
                     local = prefix / Path(member.name).relative_to(name)
                     assert (
@@ -93,8 +99,14 @@ def main():
         for forbidden in ("libuv.so", "libluajit", "liblua.so", "libunibilium", "libutf8proc", "libtree-sitter", "libluv"):
             assert forbidden not in elf, f"unexpected dynamic dep {forbidden} in {arch}"
 
-        so_files = list(prefix.rglob("*.so"))
-        assert not so_files, f"unexpected .so files in {arch}: {so_files}"
+        parser_dir = prefix / "lib/nvim/parser"
+        found_parsers = {p.name for p in parser_dir.glob("*.so")}
+        assert found_parsers == expected_parsers, found_parsers
+        for so in sorted(parser_dir.glob("*.so")):
+            shdr = so.read_bytes()[:64]
+            assert shdr[:4] == b"\x7fELF" and shdr[4] == cls and shdr[5] == 1
+            assert int.from_bytes(shdr[18:20], "little") == machine
+            assert record["parser_sha256"][so.name] == manage.digest(so)
 
         if args.require_tests and arch == "arm64":
             report_path = r / "docs/test-results/arm64-emulator.json"

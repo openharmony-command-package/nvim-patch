@@ -38,7 +38,7 @@ python3 scripts/manage.py stage-ocp --arch all
 - **按架构选择 Lua 引擎**：
   - `arm64` 与 `x86_64`：打入 [patches/luajit-ohos-fbb36bb.patch](../patches/luajit-ohos-fbb36bb.patch)，使用 `TARGET_CC=cc-<arch>` 编译静态 LuaJIT 并在 Neovim 中设置 `-DPREFER_LUA=OFF`（不禁用 JIT，运行时基于 `PRCTL_SET_JITFORT` `0x6a6974` 自动探测并按需回退解释器）。
   - `armv7a`：编译静态 Lua `5.1.5`（`liblua.a`），并在 Neovim 中设置 `-DPREFER_LUA=ON`。
-- **静态编译内置 tree-sitter 解析器（零 `.so` 文件）**：以 `-fPIC -c` 编译 `c`、`lua`、`vim`、`vimdoc`、`query`、`markdown`、`markdown_inline` 全部源文件，使用 NDK `ld.lld -r` 按语法合并目标文件后通过 `llvm-objcopy --keep-global-symbol=tree_sitter_<lang>` 本地化内部符号，归档为 `libtreesitter-parsers.a` 并经 `-DTREESITTER_PARSERS_LIBRARY=...`（`NVIM_STATIC_TS_PARSERS`）静态链接进 `libexec/nvim.bin`。发布产物中不包含任何 `.so` 文件。
+- **对齐上游的内置 tree-sitter `.so` 解析器**：直接通过 NDK Clang 以 `-O2 -fPIC -shared -w` 编译 `c`、`lua`、`vim`、`vimdoc`、`query`、`markdown` 与 `markdown_inline` 语法源码并使用 `llvm-strip --strip-unneeded` 裁剪，按与上游 Neovim 一致的 `lib/nvim/parser/<lang>.so` 布局打包并通过 `uv_dlopen` 加载。
 
 ## 校验与测试命令
 

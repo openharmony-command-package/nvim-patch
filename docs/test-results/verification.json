@@ -7,7 +7,7 @@
     "commit": "96097f57c767ade032da024a1be55686e8c4badd",
     "checked_at": "2026-12-02"
   },
-  "patch_sha256": "3b4c8ae21b9a8c3d6f80307f7c278f9fadca5c951890e958ee459104c27bae11",
+  "patch_sha256": "540a3831ec1efcb97be064f39c122c0249a873cf762e50c14840cd78ac0fa900",
   "libuv_patch_sha256": "98d3cdfee83565ef0a0c0678a004fa3176019bddb1d31b5c71c3890eec450a9a",
   "luajit_patch_sha256": "b203ba5c69fec3d89dff49dace038aa17484ad6c35b116cae83a4fbc8f3345d3",
   "targets": [
@@ -15,22 +15,22 @@
       "arch": "arm64",
       "lua_engine": "luajit",
       "status": "passed",
-      "binary_sha256": "f4408e2232abd7ccd7c05a2ca7627cf6de773c2aebd712e221dfe43daae95497",
-      "archive_sha256": "477b9975e648b73b5d2f14cb4b4a5d0d2214c72f5702ecb11f4d92c7ca53c177"
+      "binary_sha256": "1478933d89da90faf03c03425e4ed2218b4fc1697ac8853464639987f0a418e7",
+      "archive_sha256": "c9cc9b623a215f4bcf8c160d632bf0fd4087a73f415e13d61d7a1eeabef75878"
     },
     {
       "arch": "armv7a",
       "lua_engine": "lua51",
       "status": "passed",
-      "binary_sha256": "74deb1e2fc508b94caa2941d3021e718e0910d481cb397933c68a250db88f813",
-      "archive_sha256": "17427463e9ecf64611afcd41e7f6ba1f6a5d1114699ba162abada684d050a384"
+      "binary_sha256": "0e145721e83688bda635cf19688b68cad2d25b99a8de452bc0c8a8d927368182",
+      "archive_sha256": "3d4c7f68c1ee6ddc99f00812d48fbe902eb221d9d0d4c19faa545b8a762e424c"
     },
     {
       "arch": "x86_64",
       "lua_engine": "luajit",
       "status": "passed",
-      "binary_sha256": "dbfd7a754188f3f65191324065d3e86ee5f501ed63e70579bd000d86732e7614",
-      "archive_sha256": "e46055e89583f08c9e2e1c9b307117f2dc6a996a85af2e8a00b3d69e6f84e497"
+      "binary_sha256": "e549f8afb09e503ded26c00c5dca61a70d6dcf8232318ab61eccb82690a2183c",
+      "archive_sha256": "336b1a6e75871db292ae1462f0bf8c3ce08b0e6b3cb3dc20a64f9d7e90f25845"
     }
   ],
   "native_tests_required": true

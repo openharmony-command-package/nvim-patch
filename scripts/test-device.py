@@ -76,8 +76,9 @@ def main():
         tmp_path = Path(tmp)
         staged = tmp_path / name
         shutil.copytree(product_dir, staged)
-        assert list(staged.rglob("*.so")) == [], "unexpected .so files in staged package"
         signer_used = selfsign_local(staged / "libexec/nvim.bin")
+        for so in sorted((staged / "lib/nvim/parser").glob("*.so")):
+            selfsign_local(so)
         signed_tar = tmp_path / f"{name}.tar.gz"
         subprocess.run(
             ["tar", "-czf", str(signed_tar), "-C", str(tmp_path), name],
@@ -112,11 +113,7 @@ local ok, err = xpcall(function()
   assert(vim.str_utfindex("鸿蒙OHOS", "utf-16") == 6)
   assert(vim.lpeg.match(vim.lpeg.P("ohos"), "ohos") == 5)
 
-  -- 5. Static builtin Tree-sitter parsers across all 7 bundled grammars (zero .so files)
-  local builtins = vim._ts_builtin_languages()
-  assert(#builtins == 7, "expected 7 static builtin parsers, got " .. tostring(#builtins))
-  local builtin_set = {}
-  for _, name in ipairs(builtins) do builtin_set[name] = true end
+  -- 5. Tree-sitter dlopen of all 7 bundled .so parsers
   local samples = {
     c = "int main(void) { return 0; }",
     lua = "local x = 1 + 2; return x",
@@ -127,7 +124,6 @@ local ok, err = xpcall(function()
     markdown_inline = "Hello *world* `code`",
   }
   for lang, code in pairs(samples) do
-    assert(builtin_set[lang], "missing builtin parser: " .. lang)
     local parser = vim.treesitter.get_string_parser(code, lang)
     local tree = parser:parse()[1]
     assert(tree ~= nil and tree:root():type() ~= "", "parser failed: " .. lang)
@@ -154,7 +150,7 @@ unset SHELL
 echo "=== 1. version ==="
 "$P/bin/nvim" --version | head -n 6
 
-echo "=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (static builtin, no .so) ==="
+echo "=== 2. lua, libuv, shell, utf8proc, lpeg, treesitter (.so dlopen) ==="
 cat <<'EOF' > "{device_root}/check.lua"
 {lua_check}
 EOF
